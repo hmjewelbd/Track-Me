@@ -17,7 +17,7 @@
 1. GitHub রিপোজিটরিতে কোড `main` (বা `master`) ব্রাঞ্চে Push করুন।
 2. GitHub-এ **Actions** ট্যাবে যান — `Build Android Debug APK` ওয়ার্কফ্লো স্বয়ংক্রিয়ভাবে চালু হবে।
 3. প্রয়োজনে যেকোনো সময় **Actions → Build Android Debug APK → Run workflow** থেকে ম্যানুয়ালি বিল্ড চালাতে পারবেন।
-4. বিল্ড সফল হলে নিচের **Artifacts** সেকশন থেকে **`Doinondin-Debug-APK`** ডাউনলোড করুন।
+4. বিল্ড সফল হলে রিপোজিটরির **Releases** সেকশন থেকে সরাসরি **`Doinondin-v1.0-debug.apk`** অথবা **Actions → Artifacts** থেকে **`Doinondin-Debug-APK`** ডাউনলোড করুন।
 
 ## ঐচ্ছিক GitHub Secrets
 ডিফল্টভাবে রিপোজিটরির `debug.keystore.base64` ও `app/google-services.json` ব্যবহার করে Debug APK বিল্ড হয়, যাতে Firebase Google Sign-In একই SHA-1 ফিঙ্গারপ্রিন্টে কাজ করে। আপনি চাইলে আলাদাভাবে নিচের Secret-গুলো সেট করতে পারেন (**Settings → Secrets and variables → Actions**):

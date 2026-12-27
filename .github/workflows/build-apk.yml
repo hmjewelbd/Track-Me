@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-debug-apk-${{ github.ref }}
@@ -109,9 +109,13 @@ jobs:
             echo "::error::No Debug APK found under app/build/outputs/apk/debug/"
             exit 1
           fi
-          APK_NAME=$(basename "$APK_PATH")
-          APK_SIZE=$(du -h "$APK_PATH" | cut -f1)
-          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+          RELEASE_APK="app/build/outputs/apk/debug/Doinondin-v1.0-debug.apk"
+          if [ "$APK_PATH" != "$RELEASE_APK" ]; then
+            cp "$APK_PATH" "$RELEASE_APK"
+          fi
+          APK_NAME=$(basename "$RELEASE_APK")
+          APK_SIZE=$(du -h "$RELEASE_APK" | cut -f1)
+          echo "apk_path=$RELEASE_APK" >> "$GITHUB_OUTPUT"
           echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
           echo "apk_size=$APK_SIZE" >> "$GITHUB_OUTPUT"
           {
@@ -120,14 +124,34 @@ jobs:
             echo "- **File:** \`$APK_NAME\`"
             echo "- **Size:** \`$APK_SIZE\`"
             echo "- **Artifact Name:** \`Doinondin-Debug-APK\`"
+            echo "- **Release Tag:** \`latest-debug\`"
             echo ""
-            echo "Download the APK from the **Artifacts** section of this workflow run."
+            echo "Download the APK directly from **Releases** or from the **Artifacts** section below."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Debug APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Doinondin-Debug-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ steps.apk_info.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish Debug APK to GitHub Releases
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-debug
+          name: "দৈনন্দিন (Doinondin) Debug APK"
+          make_latest: "true"
+          prerelease: false
+          body: |
+            ## দৈনন্দিন (Doinondin) — সর্বশেষ Debug APK
+
+            নিচের Assets থেকে **`Doinondin-v1.0-debug.apk`** ডাউনলোড করে আপনার Android ফোনে ইনস্টল করুন।
+
+            - **ফাইল সাইজ:** `${{ steps.apk_info.outputs.apk_size }}`
+            - **কমিট:** `${{ github.sha }}`
+          files: ${{ steps.apk_info.outputs.apk_path }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
