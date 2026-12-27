@@ -1,17 +1,24 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,6 +70,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -70,7 +78,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
@@ -180,11 +192,8 @@ fun DashboardScreen(
         ) {
             // 1. Airy Sanctuary Greeting Header
             item {
-                AnimatedVisibility(
-                    visible = appeared,
-                    enter = fadeIn(tween(380)) + slideInVertically(tween(380)) { -it / 4 }
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                GentleReveal(visible = appeared, delayMillis = 0, slideFromTop = true) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -239,14 +248,21 @@ fun DashboardScreen(
                             Spacer(modifier = Modifier.width(12.dp))
 
                             // Soft halo monogram badge
+                            val avatarInteraction = remember { MutableInteractionSource() }
                             Surface(
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.48f)),
+                                shadowElevation = 2.dp,
                                 modifier = Modifier
                                     .size(52.dp)
+                                    .gentlePressScale(avatarInteraction)
                                     .clip(CircleShape)
-                                    .clickable(onClick = onOpenSettings)
+                                    .clickable(
+                                        interactionSource = avatarInteraction,
+                                        indication = androidx.compose.material3.ripple(),
+                                        onClick = onOpenSettings
+                                    )
                                     .testTag("dashboard_profile_avatar")
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -314,10 +330,7 @@ fun DashboardScreen(
             // 2. Velvet Emerald Budget Sanctuary Hero Card
             if (systemConfig.financeEnabled) {
                 item {
-                    AnimatedVisibility(
-                        visible = appeared,
-                        enter = fadeIn(tween(450, delayMillis = 50)) + slideInVertically(tween(450, delayMillis = 50)) { it / 6 }
-                    ) {
+                    GentleReveal(visible = appeared, delayMillis = 45) {
                         GentleBudgetHeroCard(
                             summary = summary,
                             onClick = onNavigateToFinance
@@ -328,10 +341,11 @@ fun DashboardScreen(
 
             // 3. Sleek 4-Action Gentle Quick Dock
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                GentleReveal(visible = appeared, delayMillis = 90) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                     if (systemConfig.financeEnabled) {
                         QuickDockAction(
                             icon = Icons.Rounded.AddCard,
@@ -376,31 +390,35 @@ fun DashboardScreen(
                             onClick = onNavigateToParent
                         )
                     }
+                    }
                 }
             }
 
             // 4. Serene Live Prayer Sanctuary Banner with 5-Waqt Status Pills
             if (systemConfig.prayerEnabled) {
                 item {
-                    PrayerSanctuaryBanner(
-                        prayerLog = prayerLog,
-                        nextPrayerWaqtLabel = nextPrayer.waqt.labelBn,
-                        nextPrayerTimeLabel = formatBengaliTime12h(nextPrayer.timeHHmm),
-                        countdownText = PrayerSchedule.formatCountdown(nextPrayer.remainingMillis),
-                        onClick = onNavigateToPrayer
-                    )
+                    GentleReveal(visible = appeared, delayMillis = 135) {
+                        PrayerSanctuaryBanner(
+                            prayerLog = prayerLog,
+                            nextPrayerWaqtLabel = nextPrayer.waqt.labelBn,
+                            nextPrayerTimeLabel = formatBengaliTime12h(nextPrayer.timeHHmm),
+                            countdownText = PrayerSchedule.formatCountdown(nextPrayer.remainingMillis),
+                            onClick = onNavigateToPrayer
+                        )
+                    }
                 }
             }
 
             // 5. Soft-Bordered 2×2 Financial Bento Grid
             if (systemConfig.financeEnabled) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SectionHeader(
-                            title = "আর্থিক সারসংক্ষেপ",
-                            actionLabel = "সব দেখুন",
-                            onAction = onNavigateToFinance
-                        )
+                    GentleReveal(visible = appeared, delayMillis = 175) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SectionHeader(
+                                title = "আর্থিক সারসংক্ষেপ",
+                                actionLabel = "সব দেখুন",
+                                onAction = onNavigateToFinance
+                            )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -447,6 +465,7 @@ fun DashboardScreen(
                                 onClick = onNavigateToFinance
                             )
                         }
+                        }
                     }
                 }
             }
@@ -454,12 +473,13 @@ fun DashboardScreen(
             // 6. Dual Mini Progress Ring Bento Cards (Tasks + Parent Checklist)
             if (systemConfig.tasksEnabled || systemConfig.parentChecklistEnabled) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SectionHeader(title = "আজকের অগ্রগতি")
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                    GentleReveal(visible = appeared, delayMillis = 215) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SectionHeader(title = "আজকের অগ্রগতি")
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                             if (systemConfig.tasksEnabled) {
                                 val total = (pendingTasks + completedTasks).coerceAtLeast(1)
                                 val ratio = if (pendingTasks + completedTasks == 0) 0f
@@ -495,6 +515,7 @@ fun DashboardScreen(
                                     onClick = onNavigateToParent
                                 )
                             }
+                            }
                         }
                     }
                 }
@@ -503,12 +524,13 @@ fun DashboardScreen(
             // 7. Smart Today's Focus Tasks Preview (Interactive One-Tap Check-off!)
             if (systemConfig.tasksEnabled) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionHeader(
-                            title = "আজকের অগ্রাধিকার",
-                            actionLabel = "সকল কাজ",
-                            onAction = onNavigateToTasks
-                        )
+                    GentleReveal(visible = appeared, delayMillis = 250) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SectionHeader(
+                                title = "আজকের অগ্রাধিকার",
+                                actionLabel = "সকল কাজ",
+                                onAction = onNavigateToTasks
+                            )
                         if (pendingTasksList.isEmpty()) {
                             Surface(
                                 color = MaterialTheme.colorScheme.surface,
@@ -560,14 +582,21 @@ fun DashboardScreen(
                                     TaskPriority.MEDIUM -> semantic.due
                                     TaskPriority.LOW -> MaterialTheme.colorScheme.primary
                                 }
+                                val taskInteraction = remember(task.id) { MutableInteractionSource() }
                                 Surface(
                                     color = MaterialTheme.colorScheme.surface,
-                                    shape = RoundedCornerShape(18.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                                    shape = RoundedCornerShape(20.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)),
+                                    shadowElevation = 1.dp,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .clickable(onClick = onNavigateToTasks)
+                                        .gentlePressScale(taskInteraction)
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .clickable(
+                                            interactionSource = taskInteraction,
+                                            indication = androidx.compose.material3.ripple(),
+                                            onClick = onNavigateToTasks
+                                        )
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(start = 6.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
@@ -631,9 +660,47 @@ fun DashboardScreen(
                     }
                 }
             }
+        }
 
             item { Spacer(modifier = Modifier.height(14.dp)) }
         }
+    }
+}
+
+@Composable
+private fun GentleReveal(
+    visible: Boolean,
+    delayMillis: Int = 0,
+    slideFromTop: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(animationSpec = tween(durationMillis = 280, delayMillis = delayMillis)) +
+            slideInVertically(
+                animationSpec = tween(durationMillis = 290, delayMillis = delayMillis)
+            ) { fullHeight -> if (slideFromTop) -fullHeight / 5 else fullHeight / 7 }
+    ) {
+        content()
+    }
+}
+
+private fun Modifier.gentlePressScale(
+    interactionSource: MutableInteractionSource,
+    pressedScale: Float = 0.97f
+): Modifier = composed {
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "press_scale"
+    )
+    this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
     }
 }
 
@@ -688,14 +755,21 @@ private fun GentleBudgetHeroCard(
         else -> Color(0xFFA7F3D0)
     }
 
+    val heroInteraction = remember { MutableInteractionSource() }
     Surface(
         shape = RoundedCornerShape(28.dp),
         tonalElevation = 4.dp,
-        shadowElevation = 6.dp,
+        shadowElevation = 8.dp,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
         modifier = Modifier
             .fillMaxWidth()
+            .gentlePressScale(heroInteraction, pressedScale = 0.985f)
             .clip(RoundedCornerShape(28.dp))
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = heroInteraction,
+                indication = androidx.compose.material3.ripple(color = Color.White),
+                onClick = onClick
+            )
             .testTag("dashboard_budget_card")
     ) {
         Box(
@@ -704,9 +778,9 @@ private fun GentleBudgetHeroCard(
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
-                            Color(0xFF0A563F),
-                            Color(0xFF0F7254),
-                            Color(0xFF093E30)
+                            Color(0xFF0E6148),
+                            Color(0xFF157B5C),
+                            Color(0xFF0C4837)
                         )
                     )
                 )
@@ -763,11 +837,20 @@ private fun GentleBudgetHeroCard(
                                     .clip(CircleShape)
                                     .background(statusTint)
                             )
-                            Text(
-                                text = statusText,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = statusTint
-                            )
+                            AnimatedContent(
+                                targetState = statusText,
+                                transitionSpec = {
+                                    (fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 2 })
+                                        .togetherWith(fadeOut(tween(140)) + slideOutVertically(tween(160)) { -it / 2 })
+                                },
+                                label = "budget_status_text"
+                            ) { label ->
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = statusTint
+                                )
+                            }
                         }
                     }
                 }
@@ -824,31 +907,52 @@ private fun GentleBudgetHeroCard(
                                 size = arcSize,
                                 style = Stroke(width = strokeW, cap = StrokeCap.Round)
                             )
+                            val effectiveSweep = animatedSweep.coerceAtLeast(if (summary.totalExpense > 0) 6f else 0f)
                             drawArc(
                                 brush = Brush.sweepGradient(
                                     colors = listOf(
-                                        Color(0xFFF2C15A),
-                                        if (isOver) Color(0xFFFF8A80) else Color(0xFF8EF0C4),
-                                        Color(0xFFF2C15A)
+                                        Color(0xFFF3CE7C),
+                                        if (isOver) Color(0xFFFF9B91) else Color(0xFF9DF5CD),
+                                        Color(0xFFF3CE7C)
                                     )
                                 ),
                                 startAngle = -90f,
-                                sweepAngle = animatedSweep.coerceAtLeast(if (summary.totalExpense > 0) 6f else 0f),
+                                sweepAngle = effectiveSweep,
                                 useCenter = false,
                                 topLeft = Offset(inset, inset),
                                 size = arcSize,
                                 style = Stroke(width = strokeW, cap = StrokeCap.Round)
                             )
+                            if (effectiveSweep > 4f) {
+                                val tipRad = ((effectiveSweep - 90f) * PI / 180.0)
+                                val radius = arcSize.width / 2f
+                                val centerX = inset + radius + (radius * cos(tipRad)).toFloat()
+                                val centerY = inset + radius + (radius * sin(tipRad)).toFloat()
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    radius = strokeW * 0.34f,
+                                    center = Offset(centerX, centerY)
+                                )
+                            }
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             val pct = (summary.budgetUsedRatio * 100).toInt().coerceAtMost(999)
-                            Text(
-                                text = "${formatBanglaDigits(pct.toString())}%",
-                                fontFamily = PlusJakartaFamily,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color.White
-                            )
+                            AnimatedContent(
+                                targetState = pct,
+                                transitionSpec = {
+                                    (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 2 })
+                                        .togetherWith(fadeOut(tween(140)))
+                                },
+                                label = "budget_pct_text"
+                            ) { targetPct ->
+                                Text(
+                                    text = "${formatBanglaDigits(targetPct.toString())}%",
+                                    fontFamily = PlusJakartaFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Color.White
+                                )
+                            }
                             Text(
                                 text = "খরচ",
                                 style = MaterialTheme.typography.labelSmall,
@@ -933,26 +1037,33 @@ private fun QuickDockAction(
     testTag: String,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f)),
+        shadowElevation = 1.dp,
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
+            .gentlePressScale(interactionSource, pressedScale = 0.94f)
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            )
             .testTag(testTag)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 12.dp, horizontal = 6.dp),
+                .padding(vertical = 13.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(13.dp))
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(container),
                 contentAlignment = Alignment.Center
             ) {
@@ -960,7 +1071,7 @@ private fun QuickDockAction(
                     imageVector = icon,
                     contentDescription = label,
                     tint = tint,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(21.dp)
                 )
             }
             Text(
@@ -986,15 +1097,22 @@ private fun PrayerSanctuaryBanner(
         painterResource(R.drawable.img_prayer_banner)
     } else null
 
+    val cardInteraction = remember { MutableInteractionSource() }
     Surface(
         shape = RoundedCornerShape(26.dp),
         tonalElevation = 2.dp,
-        shadowElevation = 3.dp,
+        shadowElevation = 5.dp,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
         modifier = Modifier
             .fillMaxWidth()
-            .height(164.dp)
+            .height(166.dp)
+            .gentlePressScale(cardInteraction, pressedScale = 0.985f)
             .clip(RoundedCornerShape(26.dp))
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = cardInteraction,
+                indication = androidx.compose.material3.ripple(color = Color.White),
+                onClick = onClick
+            )
             .testTag("dashboard_prayer_card")
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -1053,15 +1171,26 @@ private fun PrayerSanctuaryBanner(
                         }
                     }
                     Surface(
-                        color = Color(0xFFF2C15A).copy(alpha = 0.22f),
-                        shape = RoundedCornerShape(50.dp)
+                        color = Color(0xFFF0C66B).copy(alpha = 0.22f),
+                        shape = RoundedCornerShape(50.dp),
+                        border = BorderStroke(0.5.dp, Color(0xFFFFEBBE).copy(alpha = 0.35f))
                     ) {
-                        Text(
-                            text = "${formatBanglaDigits("${prayerLog.completedCount()}/5")} ওয়াক্ত",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFFFFE7A8),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
+                        val doneCount = prayerLog.completedCount()
+                        AnimatedContent(
+                            targetState = doneCount,
+                            transitionSpec = {
+                                (fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 2 })
+                                    .togetherWith(fadeOut(tween(140)))
+                            },
+                            label = "prayer_count_pill"
+                        ) { count ->
+                            Text(
+                                text = "${formatBanglaDigits("$count/5")} ওয়াক্ত",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFFFEBBE),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
 
@@ -1086,41 +1215,53 @@ private fun PrayerSanctuaryBanner(
                         )
                     }
 
-                    // Minimalist 5-waqt pill indicator strip
+                    // Minimalist 5-waqt animated pill indicator strip
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         val shortLabels = listOf("ফ", "যো", "আ", "মা", "এ")
                         PrayerWaqt.entries.forEachIndexed { idx, waqt ->
                             val done = prayerLog.doneFor(waqt)
+                            val dotBg by animateColorAsState(
+                                targetValue = if (done) Color(0xFF5CD9AB) else Color.White.copy(alpha = 0.16f),
+                                animationSpec = tween(250),
+                                label = "waqt_bg_$idx"
+                            )
+                            val dotBorder by animateColorAsState(
+                                targetValue = if (done) Color(0xFFBDF8E0) else Color.White.copy(alpha = 0.35f),
+                                animationSpec = tween(250),
+                                label = "waqt_border_$idx"
+                            )
                             Box(
                                 modifier = Modifier
-                                    .size(26.dp)
+                                    .size(27.dp)
                                     .clip(CircleShape)
-                                    .background(
-                                        if (done) Color(0xFF4CD6A2)
-                                        else Color.White.copy(alpha = 0.16f)
-                                    )
+                                    .background(dotBg)
                                     .border(
                                         width = 0.8.dp,
-                                        color = if (done) Color(0xFFB3F7DB)
-                                        else Color.White.copy(alpha = 0.35f),
+                                        color = dotBorder,
                                         shape = CircleShape
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (done) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = "${waqt.labelBn} সম্পন্ন",
-                                        tint = Color(0xFF033022),
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                } else {
-                                    Text(
-                                        text = shortLabels[idx],
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontSize = 10.sp,
-                                        color = Color.White.copy(alpha = 0.9f)
-                                    )
+                                AnimatedContent(
+                                    targetState = done,
+                                    transitionSpec = { fadeIn(tween(200)).togetherWith(fadeOut(tween(150))) },
+                                    label = "waqt_icon_$idx"
+                                ) { isDone ->
+                                    if (isDone) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = "${waqt.labelBn} সম্পন্ন",
+                                            tint = Color(0xFF043425),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    } else {
+                                        Text(
+                                            text = shortLabels[idx],
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 10.sp,
+                                            color = Color.White.copy(alpha = 0.9f)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1141,17 +1282,24 @@ private fun GentleStatBentoCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val statInteraction = remember { MutableInteractionSource() }
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f)),
+        shadowElevation = 1.dp,
         modifier = modifier
+            .gentlePressScale(statInteraction, pressedScale = 0.965f)
             .clip(RoundedCornerShape(22.dp))
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = statInteraction,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            )
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(15.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1216,21 +1364,31 @@ private fun ProgressRingBentoCard(
 ) {
     val animatedSweep by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f) * 360f,
-        animationSpec = tween(650),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
         label = "mini_ring_sweep"
     )
+    val ringInteraction = remember { MutableInteractionSource() }
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f)),
+        shadowElevation = 1.dp,
         modifier = modifier
+            .gentlePressScale(ringInteraction, pressedScale = 0.965f)
             .clip(RoundedCornerShape(22.dp))
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = ringInteraction,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            )
             .testTag(testTag)
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(15.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp),
             horizontalAlignment = Alignment.Start
         ) {
             Row(

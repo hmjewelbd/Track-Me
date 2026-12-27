@@ -5,10 +5,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -31,6 +37,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -326,21 +333,30 @@ private fun AuthenticatedAppShell(
                 },
                 bottomBar = {
                     if (!useRail) {
-                        NavigationBar {
-                            AppTab.entries.forEach { tab ->
-                                val selected = activeTab == tab
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { activeTab = tab },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tab.labelBn
-                                        )
-                                    },
-                                    label = { Text(tab.labelBn, maxLines = 1) },
-                                    modifier = Modifier.testTag(tab.testTag)
-                                )
+                        Column {
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                            )
+                            NavigationBar(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 0.dp
+                            ) {
+                                AppTab.entries.forEach { tab ->
+                                    val selected = activeTab == tab
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = { activeTab = tab },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                contentDescription = tab.labelBn
+                                            )
+                                        },
+                                        label = { Text(tab.labelBn, maxLines = 1) },
+                                        modifier = Modifier.testTag(tab.testTag)
+                                    )
+                                }
                             }
                         }
                     }
@@ -351,7 +367,15 @@ private fun AuthenticatedAppShell(
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
-                    Crossfade(targetState = activeTab, label = "tab_crossfade") { tab ->
+                    AnimatedContent(
+                        targetState = activeTab,
+                        transitionSpec = {
+                            (fadeIn(animationSpec = tween(220)) +
+                                slideInVertically(animationSpec = tween(240)) { it / 28 })
+                                .togetherWith(fadeOut(animationSpec = tween(160)))
+                        },
+                        label = "tab_transition"
+                    ) { tab ->
                         when (tab) {
                             AppTab.DASHBOARD -> DashboardScreen(
                                 displayName = profile?.displayName ?: userDisplayName,
