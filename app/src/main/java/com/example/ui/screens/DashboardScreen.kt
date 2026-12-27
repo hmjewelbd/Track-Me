@@ -1,9 +1,16 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,29 +29,36 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddCard
+import androidx.compose.material.icons.rounded.AddTask
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChildCare
 import androidx.compose.material.icons.rounded.FamilyRestroom
 import androidx.compose.material.icons.rounded.NightsStay
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PendingActions
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.TrendingDown
 import androidx.compose.material.icons.rounded.TrendingUp
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,14 +77,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.alarm.PrayerSchedule
 import com.example.data.model.DailyTask
 import com.example.data.model.ParentCheckItem
 import com.example.data.model.PrayerLog
+import com.example.data.model.PrayerWaqt
 import com.example.data.model.SystemConfig
+import com.example.data.model.TaskPriority
 import com.example.data.model.formatBanglaDigits
 import com.example.data.model.formatBdt
 import com.example.data.model.formatBengaliDateLabel
@@ -80,6 +98,7 @@ import com.example.data.model.todayDateKey
 import com.example.ui.theme.LocalSemanticFinanceColors
 import com.example.ui.theme.PlusJakartaFamily
 import com.example.ui.viewmodel.FinanceSummary
+import java.util.Calendar
 import kotlinx.coroutines.delay
 
 @Composable
@@ -95,11 +114,16 @@ fun DashboardScreen(
     onNavigateToPrayer: () -> Unit,
     onNavigateToParent: () -> Unit,
     onQuickAddTransaction: () -> Unit,
-    onQuickAddTask: () -> Unit
+    onQuickAddTask: () -> Unit,
+    onToggleTask: (DailyTask, Boolean) -> Unit = { _, _ -> },
+    onOpenSettings: () -> Unit = {}
 ) {
     val semantic = LocalSemanticFinanceColors.current
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var appeared by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
+        appeared = true
         while (true) {
             delay(1000L)
             nowMillis = System.currentTimeMillis()
@@ -110,107 +134,278 @@ fun DashboardScreen(
         PrayerSchedule.calculateNextPrayer(prayerLog, nowMillis)
     }
 
+    val greetingText = remember(nowMillis / 60000L) {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        when {
+            hour in 5..11 -> "শুভ সকাল"
+            hour in 12..14 -> "শুভ দুপুর"
+            hour in 15..17 -> "শুভ বিকাল"
+            hour in 18..20 -> "শুভ সন্ধ্যা"
+            else -> "শুভ রাত্রি"
+        }
+    }
+
     val todayKey = todayDateKey()
-    val pendingTasks = tasks.count { !it.completed }
+    val pendingTasksList = remember(tasks) { tasks.filter { !it.completed } }
+    val pendingTasks = pendingTasksList.size
     val completedTasks = tasks.count { it.completed }
-    val todayChecks = parentChecks.filter { it.dateKey == todayKey }
+    val todayChecks = remember(parentChecks, todayKey) { parentChecks.filter { it.dateKey == todayKey } }
     val checksDone = todayChecks.count { it.completed }
-    val totalStars = parentChecks.filter { it.completed }.sumOf { it.rewardPoints }
+    val totalStars = remember(parentChecks) { parentChecks.filter { it.completed }.sumOf { it.rewardPoints } }
+    val initials = remember(displayName) {
+        displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "দ"
+    }
 
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f),
+                        MaterialTheme.colorScheme.background,
+                        MaterialTheme.colorScheme.background
+                    ),
+                    endY = 720f
+                )
+            ),
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 680.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Greeting + Admin Notice Banner
+            // 1. Airy Sanctuary Greeting Header
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "আসসালামু আলাইকুম,",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = displayName.ifBlank { "সম্মানিত ব্যবহারকারী" },
-                                style = MaterialTheme.typography.headlineLarge,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(14.dp)
+                AnimatedVisibility(
+                    visible = appeared,
+                    enter = fadeIn(tween(380)) + slideInVertically(tween(380)) { -it / 4 }
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = formatBengaliDateLabel(todayKey),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
-                        }
-                    }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.secondary)
+                                    )
+                                    Text(
+                                        text = "আসসালামু আলাইকুম • $greetingText",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    text = displayName.ifBlank { "সম্মানিত ব্যবহারকারী" },
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CalendarToday,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = "${formatBengaliDateLabel(todayKey)} • ${formatBengaliMonthLabel(summary.monthKey)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
 
-                    if (systemConfig.appBannerMessage.isNotBlank()) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = systemConfig.appBannerMessage,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            // Soft halo monogram badge
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onOpenSettings)
+                                    .testTag("dashboard_profile_avatar")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = initials,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
                         }
-                    }
-                    systemConfig.maintenanceNotice?.takeIf { it.isNotBlank() }?.let { notice ->
-                        Surface(
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "নোটিশ: $notice",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                            )
+
+                        // Gentle Daily Banner / Quote Strip
+                        if (systemConfig.appBannerMessage.isNotBlank()) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.secondary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = systemConfig.appBannerMessage,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        systemConfig.maintenanceNotice?.takeIf { it.isNotBlank() }?.let { notice ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "নোটিশ: $notice",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Monthly Budget Hero Card with Radial Progress Canvas
+            // 2. Velvet Emerald Budget Sanctuary Hero Card
             if (systemConfig.financeEnabled) {
                 item {
-                    BudgetHeroCard(
-                        summary = summary,
-                        onClick = onNavigateToFinance
+                    AnimatedVisibility(
+                        visible = appeared,
+                        enter = fadeIn(tween(450, delayMillis = 50)) + slideInVertically(tween(450, delayMillis = 50)) { it / 6 }
+                    ) {
+                        GentleBudgetHeroCard(
+                            summary = summary,
+                            onClick = onNavigateToFinance
+                        )
+                    }
+                }
+            }
+
+            // 3. Sleek 4-Action Gentle Quick Dock
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (systemConfig.financeEnabled) {
+                        QuickDockAction(
+                            icon = Icons.Rounded.AddCard,
+                            label = "নতুন হিসাব",
+                            tint = semantic.income,
+                            container = semantic.incomeContainer,
+                            modifier = Modifier.weight(1f),
+                            testTag = "dashboard_quick_add_tx",
+                            onClick = onQuickAddTransaction
+                        )
+                    }
+                    if (systemConfig.tasksEnabled) {
+                        QuickDockAction(
+                            icon = Icons.Rounded.AddTask,
+                            label = "নতুন কাজ",
+                            tint = MaterialTheme.colorScheme.primary,
+                            container = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.weight(1f),
+                            testTag = "dashboard_quick_add_task",
+                            onClick = onQuickAddTask
+                        )
+                    }
+                    if (systemConfig.prayerEnabled) {
+                        QuickDockAction(
+                            icon = Icons.Rounded.NotificationsActive,
+                            label = "আযান সময়",
+                            tint = MaterialTheme.colorScheme.secondary,
+                            container = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.weight(1f),
+                            testTag = "dashboard_quick_prayer",
+                            onClick = onNavigateToPrayer
+                        )
+                    }
+                    if (systemConfig.parentChecklistEnabled) {
+                        QuickDockAction(
+                            icon = Icons.Rounded.ChildCare,
+                            label = "সন্তান",
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            container = MaterialTheme.colorScheme.tertiaryContainer,
+                            modifier = Modifier.weight(1f),
+                            testTag = "dashboard_quick_parent",
+                            onClick = onNavigateToParent
+                        )
+                    }
+                }
+            }
+
+            // 4. Serene Live Prayer Sanctuary Banner with 5-Waqt Status Pills
+            if (systemConfig.prayerEnabled) {
+                item {
+                    PrayerSanctuaryBanner(
+                        prayerLog = prayerLog,
+                        nextPrayerWaqtLabel = nextPrayer.waqt.labelBn,
+                        nextPrayerTimeLabel = formatBengaliTime12h(nextPrayer.timeHHmm),
+                        countdownText = PrayerSchedule.formatCountdown(nextPrayer.remainingMillis),
+                        onClick = onNavigateToPrayer
                     )
                 }
+            }
 
-                // 2x2 Smart Interactive Stat Cards (নগদ, জমা/সঞ্চয়, পাওনা, দেনা/বকেয়া)
+            // 5. Soft-Bordered 2×2 Financial Bento Grid
+            if (systemConfig.financeEnabled) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SectionHeader(
+                            title = "আর্থিক সারসংক্ষেপ",
+                            actionLabel = "সব দেখুন",
+                            onAction = onNavigateToFinance
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            StatTileCard(
+                            GentleStatBentoCard(
                                 title = "নগদ ব্যালেন্স",
                                 amount = formatBdt(summary.netCashOnHand),
                                 icon = Icons.Rounded.AccountBalanceWallet,
@@ -219,7 +414,7 @@ fun DashboardScreen(
                                 modifier = Modifier.weight(1f),
                                 onClick = onNavigateToFinance
                             )
-                            StatTileCard(
+                            GentleStatBentoCard(
                                 title = "মোট সঞ্চয়",
                                 amount = formatBdt(summary.cumulativeSavings),
                                 icon = Icons.Rounded.Savings,
@@ -233,8 +428,8 @@ fun DashboardScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            StatTileCard(
-                                title = "মোট পাওনা (পাবো)",
+                            GentleStatBentoCard(
+                                title = "মোট পাওনা",
                                 amount = formatBdt(summary.unpaidReceivable),
                                 icon = Icons.Rounded.TrendingUp,
                                 tint = MaterialTheme.colorScheme.tertiary,
@@ -242,7 +437,7 @@ fun DashboardScreen(
                                 modifier = Modifier.weight(1f),
                                 onClick = onNavigateToFinance
                             )
-                            StatTileCard(
+                            GentleStatBentoCard(
                                 title = "দেনা / বকেয়া",
                                 amount = formatBdt(summary.unpaidPayable),
                                 icon = Icons.Rounded.TrendingDown,
@@ -256,136 +451,179 @@ fun DashboardScreen(
                 }
             }
 
-            // Quick Actions Row
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (systemConfig.financeEnabled) {
-                        Button(
-                            onClick = onQuickAddTransaction,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
-                                .testTag("dashboard_quick_add_tx")
+            // 6. Dual Mini Progress Ring Bento Cards (Tasks + Parent Checklist)
+            if (systemConfig.tasksEnabled || systemConfig.parentChecklistEnabled) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SectionHeader(title = "আজকের অগ্রগতি")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("নতুন হিসাব", maxLines = 1)
-                        }
-                    }
-                    if (systemConfig.tasksEnabled) {
-                        Button(
-                            onClick = onQuickAddTask,
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.secondary,
-                                contentColor = MaterialTheme.colorScheme.onSecondary
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(50.dp)
-                                .testTag("dashboard_quick_add_task")
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("নতুন কাজ", maxLines = 1)
+                            if (systemConfig.tasksEnabled) {
+                                val total = (pendingTasks + completedTasks).coerceAtLeast(1)
+                                val ratio = if (pendingTasks + completedTasks == 0) 0f
+                                else completedTasks.toFloat() / total.toFloat()
+                                ProgressRingBentoCard(
+                                    title = "দৈনন্দিন কাজ",
+                                    centerText = formatBanglaDigits("$completedTasks/${pendingTasks + completedTasks}"),
+                                    subtitle = if (pendingTasks == 0 && completedTasks > 0) "সব কাজ সম্পন্ন!"
+                                    else "বাকি ${formatBanglaDigits(pendingTasks.toString())}টি কাজ",
+                                    icon = Icons.Rounded.PendingActions,
+                                    progress = ratio,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    badgeText = null,
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "dashboard_tasks_summary",
+                                    onClick = onNavigateToTasks
+                                )
+                            }
+                            if (systemConfig.parentChecklistEnabled) {
+                                val totalC = todayChecks.size.coerceAtLeast(1)
+                                val ratioC = if (todayChecks.isEmpty()) 0f
+                                else checksDone.toFloat() / totalC.toFloat()
+                                ProgressRingBentoCard(
+                                    title = "অভিভাবক চেকলিস্ট",
+                                    centerText = formatBanglaDigits("$checksDone/${todayChecks.size}"),
+                                    subtitle = "পড়াশোনা ও ইবাদত",
+                                    icon = Icons.Rounded.FamilyRestroom,
+                                    progress = ratioC,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    badgeText = formatBanglaDigits(totalStars.toString()),
+                                    modifier = Modifier.weight(1f),
+                                    testTag = "dashboard_parent_summary",
+                                    onClick = onNavigateToParent
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Live Next Prayer Countdown Banner
-            if (systemConfig.prayerEnabled) {
+            // 7. Smart Today's Focus Tasks Preview (Interactive One-Tap Check-off!)
+            if (systemConfig.tasksEnabled) {
                 item {
-                    val previewPainter = if (LocalInspectionMode.current) {
-                        painterResource(R.drawable.img_prayer_banner)
-                    } else null
-
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        tonalElevation = 2.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(148.dp)
-                            .clip(RoundedCornerShape(22.dp))
-                            .clickable(onClick = onNavigateToPrayer)
-                            .testTag("dashboard_prayer_card")
-                    ) {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            AsyncImage(
-                                model = R.drawable.img_prayer_banner,
-                                contentDescription = "নামাজ ও আযান ব্যানার",
-                                placeholder = previewPainter,
-                                error = previewPainter,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                            Box(
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionHeader(
+                            title = "আজকের অগ্রাধিকার",
+                            actionLabel = "সকল কাজ",
+                            onAction = onNavigateToTasks
+                        )
+                        if (pendingTasksList.isEmpty()) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface,
+                                shape = RoundedCornerShape(20.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            colors = listOf(
-                                                Color(0xD9062C20),
-                                                Color(0x990A3E2D),
-                                                Color(0x22062C20)
-                                            )
-                                        )
-                                    )
-                            )
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(18.dp),
-                                verticalArrangement = Arrangement.SpaceBetween
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .clickable(onClick = onQuickAddTask)
                             ) {
                                 Row(
+                                    modifier = Modifier.padding(16.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.NightsStay,
-                                        contentDescription = null,
-                                        tint = Color(0xFFF2C15A),
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Text(
-                                        text = "পরবর্তী ওয়াক্ত: ${nextPrayer.waqt.labelBn} (${formatBengaliTime12h(nextPrayer.timeHHmm)})",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = Color.White
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.Bottom
-                                ) {
-                                    Column {
-                                        Text(
-                                            text = "বাকি সময়",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = Color.White.copy(alpha = 0.8f)
-                                        )
-                                        Text(
-                                            text = PrayerSchedule.formatCountdown(nextPrayer.remainingMillis),
-                                            fontFamily = PlusJakartaFamily,
-                                            style = MaterialTheme.typography.displayLarge,
-                                            color = Color(0xFFF2C15A)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(semantic.incomeContainer),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.TaskAlt,
+                                            contentDescription = null,
+                                            tint = semantic.income,
+                                            modifier = Modifier.size(22.dp)
                                         )
                                     }
-                                    Surface(
-                                        color = Color.White.copy(alpha = 0.2f),
-                                        shape = RoundedCornerShape(12.dp)
-                                    ) {
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "আজ ${formatBanglaDigits("${prayerLog.completedCount()}/5")}",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = Color.White,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                            text = "অসাধারণ! কোনো বাকি কাজ নেই",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
+                                        Text(
+                                            text = "নতুন কাজ যোগ করতে এখানে ট্যাপ করুন",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            pendingTasksList.take(2).forEach { task ->
+                                val priority = TaskPriority.fromRaw(task.priority)
+                                val priorityTint = when (priority) {
+                                    TaskPriority.HIGH -> semantic.expense
+                                    TaskPriority.MEDIUM -> semantic.due
+                                    TaskPriority.LOW -> MaterialTheme.colorScheme.primary
+                                }
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(18.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .clickable(onClick = onNavigateToTasks)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(start = 6.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        IconButton(
+                                            onClick = { onToggleTask(task, true) },
+                                            modifier = Modifier.testTag("dashboard_task_toggle_${task.id}")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.RadioButtonUnchecked,
+                                                contentDescription = "কাজ সম্পন্ন করুন",
+                                                tint = priorityTint
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = task.title,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Text(
+                                                    text = priority.labelBn,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = priorityTint
+                                                )
+                                                task.dueTime?.takeIf { it.isNotBlank() }?.let { t ->
+                                                    Text(
+                                                        text = "• ${formatBengaliTime12h(t)}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        task.linkedAmount?.takeIf { it > 0.0 }?.let { amt ->
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) {
+                                                Text(
+                                                    text = formatBdt(amt),
+                                                    fontFamily = PlusJakartaFamily,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -394,64 +632,69 @@ fun DashboardScreen(
                 }
             }
 
-            // Tasks & Parent Pocket Checklist Summary Row
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (systemConfig.tasksEnabled) {
-                        val total = (pendingTasks + completedTasks).coerceAtLeast(1)
-                        val progress = completedTasks.toFloat() / total.toFloat()
-                        SummaryProgressCard(
-                            icon = Icons.Rounded.PendingActions,
-                            title = "দৈনন্দিন কাজের অগ্রগতি",
-                            subtitle = "বাকি ${formatBanglaDigits(pendingTasks.toString())}টি • সম্পন্ন ${formatBanglaDigits(completedTasks.toString())}টি",
-                            progress = progress,
-                            tint = MaterialTheme.colorScheme.primary,
-                            onClick = onNavigateToTasks,
-                            testTag = "dashboard_tasks_summary"
-                        )
-                    }
-
-                    if (systemConfig.parentChecklistEnabled) {
-                        val totalC = todayChecks.size.coerceAtLeast(1)
-                        val progressC = checksDone.toFloat() / totalC.toFloat()
-                        SummaryProgressCard(
-                            icon = Icons.Rounded.FamilyRestroom,
-                            title = "অভিভাবক পকেট চেকলিস্ট",
-                            subtitle = "আজ সম্পন্ন ${formatBanglaDigits("$checksDone/${todayChecks.size}")} • মোট স্টার ${formatBanglaDigits(totalStars.toString())}",
-                            progress = if (todayChecks.isEmpty()) 0f else progressC,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            trailingIcon = Icons.Rounded.Star,
-                            onClick = onNavigateToParent,
-                            testTag = "dashboard_parent_summary"
-                        )
-                    }
-                }
-            }
-
-            item { Spacer(modifier = Modifier.height(12.dp)) }
+            item { Spacer(modifier = Modifier.height(14.dp)) }
         }
     }
 }
 
 @Composable
-private fun BudgetHeroCard(
+private fun SectionHeader(
+    title: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        if (actionLabel != null && onAction != null) {
+            TextButton(onClick = onAction) {
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GentleBudgetHeroCard(
     summary: FinanceSummary,
     onClick: () -> Unit
 ) {
-    val semantic = LocalSemanticFinanceColors.current
     val animatedSweep by animateFloatAsState(
         targetValue = (summary.budgetUsedRatio.coerceIn(0f, 1f)) * 360f,
-        animationSpec = tween(durationMillis = 700),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow),
         label = "budget_sweep"
     )
     val isOver = summary.budgetRemaining < 0.0
-    val ringColor = if (isOver) Color(0xFFFFB4AB) else Color(0xFFF2C15A)
+    val statusText = when {
+        isOver -> "বাজেট অতিক্রান্ত"
+        summary.budgetUsedRatio > 0.8f -> "সতর্ক থাকুন"
+        else -> "নিয়ন্ত্রণে আছে"
+    }
+    val statusTint = when {
+        isOver -> Color(0xFFFFB4AB)
+        summary.budgetUsedRatio > 0.8f -> Color(0xFFFDE68A)
+        else -> Color(0xFFA7F3D0)
+    }
 
     Surface(
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(28.dp),
+        tonalElevation = 4.dp,
+        shadowElevation = 6.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(28.dp))
             .clickable(onClick = onClick)
             .testTag("dashboard_budget_card")
     ) {
@@ -461,127 +704,188 @@ private fun BudgetHeroCard(
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
-                            Color(0xFF0A5C42),
-                            Color(0xFF0E7857),
-                            Color(0xFF124637)
+                            Color(0xFF0A563F),
+                            Color(0xFF0F7254),
+                            Color(0xFF093E30)
                         )
                     )
                 )
-                .padding(20.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+            // Subtle architectural glow & gentle arc decoration
+            Canvas(modifier = Modifier.matchParentSize()) {
+                drawCircle(
+                    color = Color(0xFFF2C15A).copy(alpha = 0.08f),
+                    radius = size.width * 0.45f,
+                    center = Offset(size.width * 0.92f, size.height * 0.1f)
+                )
+                drawCircle(
+                    color = Color(0xFF4CD6A2).copy(alpha = 0.09f),
+                    radius = size.width * 0.38f,
+                    center = Offset(size.width * 0.08f, size.height * 0.95f)
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.05f),
+                    radius = size.width * 0.55f,
+                    center = Offset(size.width * 0.95f, size.height * 0.95f),
+                    style = Stroke(width = 1.2.dp.toPx())
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${formatBengaliMonthLabel(summary.monthKey)} • মাসিক বাজেট",
-                        style = MaterialTheme.typography.labelMedium,
+                        text = "মাসিক বাজেট অবশিষ্ট",
+                        style = MaterialTheme.typography.labelLarge,
                         color = Color.White.copy(alpha = 0.85f)
                     )
-                    Text(
-                        text = formatBdt(summary.budgetRemaining),
-                        fontFamily = PlusJakartaFamily,
-                        style = MaterialTheme.typography.displayLarge,
-                        color = if (isOver) Color(0xFFFFCFC9) else Color.White
-                    )
-                    Text(
-                        text = if (isOver) "বাজেট অতিক্রম করেছে" else "বাজেট থেকে অবশিষ্ট আছে",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFFF2C15A)
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Column {
-                            Text(
-                                text = "মোট বাজেট",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.72f)
-                            )
-                            Text(
-                                text = formatBdt(summary.monthlyBudget),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color.White
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = "মোট খরচ",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.72f)
-                            )
-                            Text(
-                                text = formatBdt(summary.totalExpense),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color(0xFFFFE0A3)
-                            )
-                        }
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Surface(
+                        color = Color.White.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(50.dp),
+                        border = BorderStroke(0.5.dp, statusTint.copy(alpha = 0.45f))
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AccountBalance,
-                            contentDescription = null,
-                            tint = Color(0xFFB3F7DB),
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "আয়: ${formatBdt(summary.totalIncome)}  •  জমা: ${formatBdt(summary.totalDeposit)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.88f)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(statusTint)
+                            )
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = statusTint
+                            )
+                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Box(
-                    modifier = Modifier.size(96.dp),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val strokeWidth = 10.dp.toPx()
-                        val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
-                        val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
-                        drawArc(
-                            color = Color.White.copy(alpha = 0.2f),
-                            startAngle = -90f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                        )
-                        drawArc(
-                            color = ringColor,
-                            startAngle = -90f,
-                            sweepAngle = animatedSweep,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        val pct = (summary.budgetUsedRatio * 100).toInt().coerceAtMost(999)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         Text(
-                            text = "${formatBanglaDigits(pct.toString())}%",
+                            text = formatBdt(summary.budgetRemaining),
                             fontFamily = PlusJakartaFamily,
                             fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = Color.White
+                            fontSize = 34.sp,
+                            lineHeight = 40.sp,
+                            color = if (isOver) Color(0xFFFFCFC9) else Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "ব্যয়",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.8f)
+                            text = if (isOver) "নির্ধারিত সীমা অতিক্রম করেছে"
+                            else "মোট ${formatBdt(summary.monthlyBudget)} বাজেটের মধ্যে",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.78f)
                         )
+                    }
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    // Delicate double-ring animated gauge
+                    Box(
+                        modifier = Modifier.size(86.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val strokeW = 7.dp.toPx()
+                            val inset = strokeW / 2f + 2.dp.toPx()
+                            val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.08f),
+                                radius = size.minDimension / 2f - 1.dp.toPx(),
+                                style = Stroke(width = 1.dp.toPx())
+                            )
+                            drawArc(
+                                color = Color.White.copy(alpha = 0.18f),
+                                startAngle = -90f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                topLeft = Offset(inset, inset),
+                                size = arcSize,
+                                style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                            )
+                            drawArc(
+                                brush = Brush.sweepGradient(
+                                    colors = listOf(
+                                        Color(0xFFF2C15A),
+                                        if (isOver) Color(0xFFFF8A80) else Color(0xFF8EF0C4),
+                                        Color(0xFFF2C15A)
+                                    )
+                                ),
+                                startAngle = -90f,
+                                sweepAngle = animatedSweep.coerceAtLeast(if (summary.totalExpense > 0) 6f else 0f),
+                                useCenter = false,
+                                topLeft = Offset(inset, inset),
+                                size = arcSize,
+                                style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            val pct = (summary.budgetUsedRatio * 100).toInt().coerceAtMost(999)
+                            Text(
+                                text = "${formatBanglaDigits(pct.toString())}%",
+                                fontFamily = PlusJakartaFamily,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "খরচ",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.72f)
+                            )
+                        }
+                    }
+                }
+
+                // Glassmorphic 3-column summary pill strip
+                Surface(
+                    color = Color.White.copy(alpha = 0.11f),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HeroMiniMetric("মোট আয়", formatBdt(summary.totalIncome), Color(0xFF9DF2CA), Modifier.weight(1f))
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(26.dp)
+                                .background(Color.White.copy(alpha = 0.18f))
+                        )
+                        HeroMiniMetric("মোট খরচ", formatBdt(summary.totalExpense), Color(0xFFFFE1A1), Modifier.weight(1f))
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(26.dp)
+                                .background(Color.White.copy(alpha = 0.18f))
+                        )
+                        HeroMiniMetric("মোট জমা", formatBdt(summary.totalDeposit), Color(0xFFD0E4FF), Modifier.weight(1f))
                     }
                 }
             }
@@ -590,7 +894,245 @@ private fun BudgetHeroCard(
 }
 
 @Composable
-private fun StatTileCard(
+private fun HeroMiniMetric(
+    label: String,
+    value: String,
+    valueTint: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.74f),
+            maxLines = 1
+        )
+        Text(
+            text = value,
+            fontFamily = PlusJakartaFamily,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = valueTint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun QuickDockAction(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    container: Color,
+    modifier: Modifier = Modifier,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)),
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(container),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = tint,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun PrayerSanctuaryBanner(
+    prayerLog: PrayerLog,
+    nextPrayerWaqtLabel: String,
+    nextPrayerTimeLabel: String,
+    countdownText: String,
+    onClick: () -> Unit
+) {
+    val previewPainter = if (LocalInspectionMode.current) {
+        painterResource(R.drawable.img_prayer_banner)
+    } else null
+
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        tonalElevation = 2.dp,
+        shadowElevation = 3.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(164.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .clickable(onClick = onClick)
+            .testTag("dashboard_prayer_card")
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            AsyncImage(
+                model = R.drawable.img_prayer_banner,
+                contentDescription = "নামাজ ও আযান ব্যানার",
+                placeholder = previewPainter,
+                error = previewPainter,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                Color(0xE605281D),
+                                Color(0xB3093A2B),
+                                Color(0x3305281D)
+                            )
+                        )
+                    )
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        color = Color.White.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(50.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.NightsStay,
+                                contentDescription = null,
+                                tint = Color(0xFFF2C15A),
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "$nextPrayerWaqtLabel • $nextPrayerTimeLabel",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White
+                            )
+                        }
+                    }
+                    Surface(
+                        color = Color(0xFFF2C15A).copy(alpha = 0.22f),
+                        shape = RoundedCornerShape(50.dp)
+                    ) {
+                        Text(
+                            text = "${formatBanglaDigits("${prayerLog.completedCount()}/5")} ওয়াক্ত",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFFFE7A8),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Column {
+                        Text(
+                            text = "পরবর্তী আযান হতে বাকি",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.8f)
+                        )
+                        Text(
+                            text = countdownText,
+                            fontFamily = PlusJakartaFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 30.sp,
+                            lineHeight = 36.sp,
+                            color = Color(0xFFF2C15A)
+                        )
+                    }
+
+                    // Minimalist 5-waqt pill indicator strip
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val shortLabels = listOf("ফ", "যো", "আ", "মা", "এ")
+                        PrayerWaqt.entries.forEachIndexed { idx, waqt ->
+                            val done = prayerLog.doneFor(waqt)
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (done) Color(0xFF4CD6A2)
+                                        else Color.White.copy(alpha = 0.16f)
+                                    )
+                                    .border(
+                                        width = 0.8.dp,
+                                        color = if (done) Color(0xFFB3F7DB)
+                                        else Color.White.copy(alpha = 0.35f),
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (done) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = "${waqt.labelBn} সম্পন্ন",
+                                        tint = Color(0xFF033022),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                } else {
+                                    Text(
+                                        text = shortLabels[idx],
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontSize = 10.sp,
+                                        color = Color.White.copy(alpha = 0.9f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GentleStatBentoCard(
     title: String,
     amount: String,
     icon: ImageVector,
@@ -601,117 +1143,209 @@ private fun StatTileCard(
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(20.dp),
-        tonalElevation = 1.dp,
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(containerTint),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(containerTint),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        tint = tint,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
                 Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = tint,
-                    modifier = Modifier.size(20.dp)
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.size(13.dp)
                 )
             }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = amount,
-                fontFamily = PlusJakartaFamily,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = amount,
+                    fontFamily = PlusJakartaFamily,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun SummaryProgressCard(
-    icon: ImageVector,
+private fun ProgressRingBentoCard(
     title: String,
+    centerText: String,
     subtitle: String,
+    icon: ImageVector,
     progress: Float,
     tint: Color,
-    trailingIcon: ImageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-    onClick: () -> Unit,
-    testTag: String
+    badgeText: String?,
+    modifier: Modifier = Modifier,
+    testTag: String,
+    onClick: () -> Unit
 ) {
+    val animatedSweep by animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f) * 360f,
+        animationSpec = tween(650),
+        label = "mini_ring_sweep"
+    )
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(20.dp),
-        tonalElevation = 1.dp,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        modifier = modifier
+            .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick)
             .testTag(testTag)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.Start
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
             ) {
                 Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(tint.copy(alpha = 0.14f)),
+                    modifier = Modifier.size(54.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-                }
-                Column(modifier = Modifier.weight(1f)) {
+                    MiniProgressRing(
+                        sweepAngle = animatedSweep,
+                        color = tint,
+                        trackColor = tint.copy(alpha = 0.14f),
+                        strokeWidth = 5.dp
+                    )
                     Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
+                        text = centerText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
-                Icon(
-                    imageVector = trailingIcon,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(20.dp)
+
+                if (badgeText != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(50.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Star,
+                                contentDescription = "মোট স্টার",
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = badgeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(tint.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            LinearProgressIndicator(
-                progress = { progress.coerceIn(0f, 1f) },
-                color = tint,
-                trackColor = tint.copy(alpha = 0.16f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(50.dp))
-            )
         }
+    }
+}
+
+@Composable
+private fun MiniProgressRing(
+    sweepAngle: Float,
+    color: Color,
+    trackColor: Color,
+    strokeWidth: Dp
+) {
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val strokePx = strokeWidth.toPx()
+        val arcSize = Size(size.width - strokePx, size.height - strokePx)
+        val topLeft = Offset(strokePx / 2f, strokePx / 2f)
+        drawArc(
+            color = trackColor,
+            startAngle = -90f,
+            sweepAngle = 360f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+        )
+        drawArc(
+            color = color,
+            startAngle = -90f,
+            sweepAngle = sweepAngle,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+        )
     }
 }

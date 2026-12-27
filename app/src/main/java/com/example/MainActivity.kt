@@ -371,7 +371,9 @@ private fun AuthenticatedAppShell(
                                 onQuickAddTask = {
                                     openAddTask = true
                                     activeTab = AppTab.TASKS
-                                }
+                                },
+                                onToggleTask = { t, done -> vm.toggleTask(t, done) },
+                                onOpenSettings = { showSettings = true }
                             )
                             AppTab.TASKS -> TasksScreen(
                                 tasks = tasks,
