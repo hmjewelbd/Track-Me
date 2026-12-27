@@ -48,6 +48,8 @@ jobs:
 
       - name: Setup Gradle with caching
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
 
       - name: Ensure debug.keystore is available for debugConfig signing
         env:
@@ -87,11 +89,17 @@ jobs:
             echo "::warning::app/google-services.json not found. Google Sign-In/Firestore require this file."
           fi
 
-      - name: Grant execute permission for Gradle wrapper
-        run: chmod +x ./gradlew
-
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
+        run: |
+          if [ -f "./gradlew" ] && [ -f "gradle/wrapper/gradle-wrapper.jar" ]; then
+            echo "Using repository Gradle wrapper (./gradlew)..."
+            chmod +x ./gradlew
+            ./gradlew :app:assembleDebug --stacktrace --no-daemon
+          else
+            echo "Gradle wrapper not found in repository; using Gradle 9.3.1 from setup-gradle..."
+            gradle --version
+            gradle :app:assembleDebug --stacktrace --no-daemon
+          fi
 
       - name: Prepare APK artifact metadata
         id: apk_info
