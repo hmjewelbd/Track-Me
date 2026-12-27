@@ -1,11 +1,32 @@
-<div align="center">
+# দৈনন্দিন (Doinondin)
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+স্মার্ট দৈনন্দিন কাজ পরিচালনা, আয়-ব্যয় ও মাসিক বাজেট ট্র্যাকার, নামাজ/আযান অ্যালার্ট, **অভিভাবক পকেট চেকলিস্ট**, ডার্ক মোড, পিন সুরক্ষা এবং Firebase ক্লাউড সিংকসহ একটি আধুনিক Android (Kotlin + Jetpack Compose) অ্যাপ।
 
-  <h1>Built with AI Studio</h2>
+## প্রধান ফিচারসমূহ
+- **স্মার্ট ড্যাশবোর্ড:** মাসিক বাজেট প্রগ্রেস রিং, নগদ/সঞ্চয়/পাওনা/বকেয়া কার্ড, পরবর্তী নামাজের লাইভ কাউন্টডাউন।
+- **কাজ ব্যবস্থাপনা:** ক্যাটাগরি ও গুরুত্ব অনুযায়ী টাস্ক, সার্চ, এবং কাজ থেকে সরাসরি খরচে যুক্ত করার সুবিধা।
+- **আয়-ব্যয় ও বাজেট ট্র্যাকার:** আয়, ব্যয়, নগদ জমা, সঞ্চয়, পাওনা ও দেনা/বকেয়া হিসাব, তুলনামূলক চার্ট ও বকেয়া পরিশোধ ট্র্যাকিং।
+- **নামাজ ও আযান অ্যালার্ট:** জেলাভিত্তিক সময়সূচি, ম্যানুয়াল সময় পরিবর্তন, অ্যালার্ম নোটিফিকেশন ও ওয়াক্ত শেষে স্বয়ংক্রিয় ট্র্যাকার।
+- **অভিভাবক পকেট চেকলিস্ট:** সন্তানের পড়াশোনা, ইবাদত, আখলাক ও স্বাস্থ্য মনিটরিং এবং রিওয়ার্ড স্টার সিস্টেম।
+- **নিরাপত্তা ও এডমিন:** গুগল সাইন-ইন (Credential Manager), সল্টেড SHA-256 পিন লক এবং ভেরিফাইড সুপার এডমিন কন্ট্রোল প্যানেল (`hmjewelbd@gmail.com`)।
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## GitHub Actions দিয়ে স্বয়ংক্রিয় Debug APK বিল্ড
+এই রিপোজিটরিতে `.github/workflows/build-apk.yml` যুক্ত করা আছে।
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+### ব্যবহারবিধি
+1. GitHub রিপোজিটরিতে কোড `main` (বা `master`) ব্রাঞ্চে Push করুন।
+2. GitHub-এ **Actions** ট্যাবে যান — `Build Android Debug APK` ওয়ার্কফ্লো স্বয়ংক্রিয়ভাবে চালু হবে।
+3. প্রয়োজনে যেকোনো সময় **Actions → Build Android Debug APK → Run workflow** থেকে ম্যানুয়ালি বিল্ড চালাতে পারবেন।
+4. বিল্ড সফল হলে নিচের **Artifacts** সেকশন থেকে **`Doinondin-Debug-APK`** ডাউনলোড করুন।
 
-</div>
+## ঐচ্ছিক GitHub Secrets
+ডিফল্টভাবে রিপোজিটরির `debug.keystore.base64` ও `app/google-services.json` ব্যবহার করে Debug APK বিল্ড হয়, যাতে Firebase Google Sign-In একই SHA-1 ফিঙ্গারপ্রিন্টে কাজ করে। আপনি চাইলে আলাদাভাবে নিচের Secret-গুলো সেট করতে পারেন (**Settings → Secrets and variables → Actions**):
+- `DEBUG_KEYSTORE_BASE64` — কাস্টম ডিবাগ কীস্টোরের Base64 মান
+- `GOOGLE_SERVICES_JSON_BASE64` — `app/google-services.json`-এর Base64 মান
+
+## লোকাল বিল্ড
+```bash
+chmod +x ./gradlew
+./gradlew :app:assembleDebug
+```
+আউটপুট APK পাওয়া যাবে: `app/build/outputs/apk/debug/app-debug.apk`

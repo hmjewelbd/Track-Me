@@ -1,0 +1,156 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user's profile, monthly budget goal, security PIN hash, and preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email address (PII restricted to owner)." },
+        "monthlyBudget": { "type": "number", "description": "Monthly spending budget target in BDT." },
+        "cashBalance": { "type": "number", "description": "Opening or adjusted cash on hand." },
+        "savingsBalance": { "type": "number", "description": "Cumulative savings target/balance." },
+        "pinSalt": { "type": "string", "description": "Optional Base64 salt for SHA-256 PIN verification." },
+        "pinHash": { "type": "string", "description": "Optional salted SHA-256 hash of user security PIN." },
+        "pinEnabled": { "type": "boolean", "description": "Whether app lock PIN is enabled." },
+        "prayerLocationName": { "type": "string", "description": "Selected city/district name for prayer schedule." },
+        "autoPrayerEnabled": { "type": "boolean", "description": "Whether end-of-waqt auto tracking is enabled." },
+        "darkModePreference": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "displayName", "monthlyBudget", "cashBalance", "savingsBalance", "pinEnabled", "autoPrayerEnabled", "darkModePreference", "createdAt", "updatedAt"]
+    },
+    "DailyTask": {
+      "title": "DailyTask",
+      "description": "Daily task item that can optionally link a planned budget amount.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "category": { "type": "string", "enum": ["PERSONAL", "WORK", "FAMILY", "IBADAH", "FINANCE"] },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "dueDate": { "type": "string", "description": "Date key YYYY-MM-DD." },
+        "dueTime": { "type": "string", "description": "Optional time HH:mm." },
+        "completed": { "type": "boolean" },
+        "linkedAmount": { "type": "number", "description": "Optional planned cost in BDT linked to finance." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "category", "priority", "dueDate", "completed", "createdAt", "updatedAt"]
+    },
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "Financial transaction covering income, expense, cash deposit, savings, and receivables/payables.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "type": { "type": "string", "enum": ["INCOME", "EXPENSE", "DEPOSIT", "SAVINGS", "DUE_RECEIVABLE", "DUE_PAYABLE"] },
+        "amount": { "type": "number" },
+        "category": { "type": "string" },
+        "paymentMethod": { "type": "string", "enum": ["CASH", "BANK", "MOBILE_BANKING", "CARD"] },
+        "settled": { "type": "boolean" },
+        "dateKey": { "type": "string", "description": "YYYY-MM-DD" },
+        "monthKey": { "type": "string", "description": "YYYY-MM" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "type", "amount", "category", "paymentMethod", "settled", "dateKey", "monthKey", "createdAt", "updatedAt"]
+    },
+    "PrayerLog": {
+      "title": "PrayerLog",
+      "description": "Daily five-waqt prayer schedule, alarm toggles, and auto-updated completion status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "fajr": { "type": "boolean" },
+        "dhuhr": { "type": "boolean" },
+        "asr": { "type": "boolean" },
+        "maghrib": { "type": "boolean" },
+        "isha": { "type": "boolean" },
+        "fajrTime": { "type": "string" },
+        "dhuhrTime": { "type": "string" },
+        "asrTime": { "type": "string" },
+        "maghribTime": { "type": "string" },
+        "ishaTime": { "type": "string" },
+        "fajrAlarm": { "type": "boolean" },
+        "dhuhrAlarm": { "type": "boolean" },
+        "asrAlarm": { "type": "boolean" },
+        "maghribAlarm": { "type": "boolean" },
+        "ishaAlarm": { "type": "boolean" },
+        "autoTrackEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "fajr", "dhuhr", "asr", "maghrib", "isha", "fajrTime", "dhuhrTime", "asrTime", "maghribTime", "ishaTime", "fajrAlarm", "dhuhrAlarm", "asrAlarm", "maghribAlarm", "ishaAlarm", "autoTrackEnabled", "createdAt", "updatedAt"]
+    },
+    "ParentCheckItem": {
+      "title": "ParentCheckItem",
+      "description": "Parent pocket checklist item for monitoring child's study, ibadah, manners, and health.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "childName": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["STUDY", "IBADAH", "MANNERS", "HEALTH"] },
+        "dateKey": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "rewardPoints": { "type": "integer" },
+        "parentNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "childName", "title", "category", "dateKey", "completed", "rewardPoints", "createdAt", "updatedAt"]
+    },
+    "SystemConfig": {
+      "title": "SystemConfig",
+      "description": "Global application settings managed exclusively by the verified Super Admin.",
+      "type": "object",
+      "properties": {
+        "appBannerMessage": { "type": "string" },
+        "defaultMonthlyBudget": { "type": "number" },
+        "tasksEnabled": { "type": "boolean" },
+        "financeEnabled": { "type": "boolean" },
+        "prayerEnabled": { "type": "boolean" },
+        "parentChecklistEnabled": { "type": "boolean" },
+        "cloudBackupEnabled": { "type": "boolean" },
+        "maintenanceNotice": { "type": "string" },
+        "updatedByEmail": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appBannerMessage", "defaultMonthlyBudget", "tasksEnabled", "financeEnabled", "prayerEnabled", "parentChecklistEnabled", "cloudBackupEnabled", "updatedByEmail", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile, budget targets, and hashed security PIN settings."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/DailyTask" },
+      "description": "Owner-only daily task items with optional linked budget cost."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "Owner-only income, expense, deposit, savings, and due ledger records."
+    },
+    "/users/{userId}/prayer_logs/{dateKey}": {
+      "schema": { "$ref": "#/entities/PrayerLog" },
+      "description": "Owner-only daily prayer tracker and alarm schedules keyed by YYYY-MM-DD."
+    },
+    "/users/{userId}/parent_checks/{checkId}": {
+      "schema": { "$ref": "#/entities/ParentCheckItem" },
+      "description": "Owner-only parent pocket checklist items for child study and ibadah monitoring."
+    },
+    "/system_config/{configId}": {
+      "schema": { "$ref": "#/entities/SystemConfig" },
+      "description": "Super-admin controlled global feature toggles and configuration."
+    }
+  }
+}

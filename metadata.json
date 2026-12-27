@@ -1,0 +1,6 @@
+{
+  "name": "দৈনন্দিন",
+  "description": "দৈনন্দিন কাজ, আয়-ব্যয় ও বাজেট হিসাব, নামাজ অ্যালার্ট, অভিভাবক পকেট চেকলিস্ট এবং ক্লাউড সিংক সহ স্মার্ট লাইফ ম্যানেজার।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
