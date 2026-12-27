@@ -62,29 +62,33 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.auth.attemptAutoSignIn
 import com.example.auth.onGoogleSignInClicked
+import com.example.auth.safeCreateCredentialManager
 import com.example.ui.theme.PlusJakartaFamily
 
 @Composable
 fun AuthScreen(
+    firebaseConfigMissing: Boolean = false,
     onAuthSuccess: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) { safeCreateCredentialManager(context) }
 
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var visible by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(firebaseConfigMissing) {
         visible = true
-        attemptAutoSignIn(
-            context = context,
-            credentialManager = credentialManager,
-            scope = scope,
-            onAuthSuccess = onAuthSuccess,
-            onUnauthenticated = {}
-        )
+        if (!firebaseConfigMissing) {
+            attemptAutoSignIn(
+                context = context,
+                credentialManager = credentialManager,
+                scope = scope,
+                onAuthSuccess = onAuthSuccess,
+                onUnauthenticated = {}
+            )
+        }
     }
 
     val previewPainter = if (LocalInspectionMode.current) {
@@ -217,7 +221,10 @@ fun AuthScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                errorMessage?.let { msg ->
+                val activeNotice = errorMessage ?: if (firebaseConfigMissing) {
+                    "ফায়ারবেস কনফিগারেশন (app/google-services.json) যুক্ত করা হয়নি। গুগল লগইন ও ক্লাউড সিংক চালু করতে GitHub Secret-এ GOOGLE_SERVICES_JSON_BASE64 সেট করে পুনরায় APK বিল্ড করুন।"
+                } else null
+                activeNotice?.let { msg ->
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
                         shape = RoundedCornerShape(14.dp),

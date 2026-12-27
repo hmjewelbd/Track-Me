@@ -71,7 +71,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.auth.isFirebaseReady
 import com.example.auth.performSignOut
+import com.example.auth.safeCreateCredentialManager
+import com.example.auth.safeFirebaseAuth
 import com.example.data.firebase.DoinondinRepository
 import com.example.data.local.AppPreferences
 import com.example.data.model.DarkModePref
@@ -89,9 +92,8 @@ import com.example.ui.screens.TasksScreen
 import com.example.ui.theme.DoinondinTheme
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.UiState
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
 
 private enum class AppTab(
@@ -129,20 +131,33 @@ private fun AppRoot() {
         DarkModePref.DARK -> true
     }
 
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+    val firebaseReady = remember(context) { isFirebaseReady(context) }
+    val firebaseAuth = remember(context, firebaseReady) {
+        if (firebaseReady) safeFirebaseAuth(context) else null
+    }
+    var currentUser by remember(firebaseAuth) {
+        mutableStateOf<FirebaseUser?>(runCatching { firebaseAuth?.currentUser }.getOrNull())
+    }
+    DisposableEffect(firebaseAuth) {
+        if (firebaseAuth != null) {
+            val listener = FirebaseAuth.AuthStateListener { auth ->
+                currentUser = runCatching { auth.currentUser }.getOrNull()
+            }
+            firebaseAuth.addAuthStateListener(listener)
+            onDispose { firebaseAuth.removeAuthStateListener(listener) }
+        } else {
+            onDispose {}
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
     DoinondinTheme(darkTheme = useDark) {
         val user = currentUser
-        if (user == null) {
+        if (!firebaseReady || user == null) {
             AuthScreen(
-                onAuthSuccess = { currentUser = Firebase.auth.currentUser }
+                firebaseConfigMissing = !firebaseReady,
+                onAuthSuccess = {
+                    currentUser = runCatching { safeFirebaseAuth(context)?.currentUser }.getOrNull()
+                }
             )
         } else {
             val uid = user.uid
@@ -174,7 +189,7 @@ private fun AuthenticatedAppShell(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val credentialManager = remember(context) { safeCreateCredentialManager(context) }
 
     val vm: MainViewModel = viewModel(
         key = userId,
@@ -231,7 +246,7 @@ private fun AuthenticatedAppShell(
     }
 
     val signOutAction = {
-        performSignOut(credentialManager = credentialManager, scope = scope)
+        performSignOut(credentialManager = credentialManager, scope = scope, context = context)
     }
 
     // Security PIN Gate

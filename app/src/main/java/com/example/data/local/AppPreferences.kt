@@ -5,11 +5,14 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.DarkModePref
 import com.example.data.model.PrayerWaqt
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -27,7 +30,11 @@ class AppPreferences(private val context: Context) {
         fun waqtAlarm(waqt: PrayerWaqt) = booleanPreferencesKey("waqt_alarm_${waqt.name.lowercase()}")
     }
 
-    val darkModeFlow: Flow<DarkModePref> = context.doinondinDataStore.data.map { prefs ->
+    private val safeData: Flow<Preferences> = context.doinondinDataStore.data.catch { e ->
+        if (e is IOException) emit(emptyPreferences()) else throw e
+    }
+
+    val darkModeFlow: Flow<DarkModePref> = safeData.map { prefs ->
         DarkModePref.fromRaw(prefs[Keys.DARK_MODE])
     }
 
@@ -52,7 +59,7 @@ class AppPreferences(private val context: Context) {
     }
 
     suspend fun readCachedPrayerSchedule(): CachedPrayerSchedule {
-        val prefs = context.doinondinDataStore.data.first()
+        val prefs = safeData.first()
         val times = mapOf(
             PrayerWaqt.FAJR to (prefs[Keys.waqtTime(PrayerWaqt.FAJR)] ?: "05:18"),
             PrayerWaqt.DHUHR to (prefs[Keys.waqtTime(PrayerWaqt.DHUHR)] ?: "12:04"),
@@ -74,7 +81,7 @@ class AppPreferences(private val context: Context) {
     }
 
     suspend fun getLastAutoMarked(): String? =
-        context.doinondinDataStore.data.first()[Keys.LAST_AUTO_MARKED_WAQT]
+        safeData.first()[Keys.LAST_AUTO_MARKED_WAQT]
 }
 
 data class CachedPrayerSchedule(
