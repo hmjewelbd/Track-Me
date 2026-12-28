@@ -10,19 +10,19 @@
 - **অভিভাবক পকেট চেকলিস্ট:** সন্তানের পড়াশোনা, ইবাদত, আখলাক ও স্বাস্থ্য মনিটরিং এবং রিওয়ার্ড স্টার সিস্টেম।
 - **নিরাপত্তা ও এডমিন:** গুগল সাইন-ইন (Credential Manager), সল্টেড SHA-256 পিন লক এবং ভেরিফাইড সুপার এডমিন কন্ট্রোল প্যানেল (`hmjewelbd@gmail.com`)।
 
-## GitHub Actions দিয়ে স্বয়ংক্রিয় Debug APK বিল্ড
+## GitHub Actions দিয়ে স্বয়ংক্রিয় APK বিল্ড
 এই রিপোজিটরিতে `.github/workflows/build-apk.yml` যুক্ত করা আছে।
 
 ### ব্যবহারবিধি
 1. GitHub রিপোজিটরিতে কোড `main` (বা `master`) ব্রাঞ্চে Push করুন।
-2. GitHub-এ **Actions** ট্যাবে যান — `Build Android Debug APK` ওয়ার্কফ্লো স্বয়ংক্রিয়ভাবে চালু হবে।
-3. প্রয়োজনে যেকোনো সময় **Actions → Build Android Debug APK → Run workflow** থেকে ম্যানুয়ালি বিল্ড চালাতে পারবেন।
-4. বিল্ড সফল হলে রিপোজিটরির **Releases** সেকশন থেকে সরাসরি **`NittoDin-v1.0-debug.apk`** অথবা **Actions → Artifacts** থেকে **`NittoDin-Debug-APK`** ডাউনলোড করুন।
+2. GitHub-এ **Actions** ট্যাবে যান — `Build NittoDin APK` ওয়ার্কফ্লো স্বয়ংক্রিয়ভাবে চালু হবে।
+3. প্রয়োজনে যেকোনো সময় **Actions → Build NittoDin APK → Run workflow** থেকে ম্যানুয়ালি বিল্ড চালাতে পারবেন।
+4. বিল্ড সফল হলে রিপোজিটরির **Releases** সেকশন থেকে সরাসরি **`NittoDin-v1.0.apk`** অথবা **Actions → Artifacts** থেকে **`NittoDin-APK`** ডাউনলোড করুন।
 
 ## ঐচ্ছিক GitHub Secrets
-ডিফল্টভাবে রিপোজিটরির `debug.keystore.base64` ও `app/google-services.json` ব্যবহার করে Debug APK বিল্ড হয়, যাতে Firebase Google Sign-In একই SHA-1 ফিঙ্গারপ্রিন্টে কাজ করে। আপনি চাইলে আলাদাভাবে নিচের Secret-গুলো সেট করতে পারেন (**Settings → Secrets and variables → Actions**):
-- `DEBUG_KEYSTORE_BASE64` — কাস্টম ডিবাগ কীস্টোরের Base64 মান
-- `GOOGLE_SERVICES_JSON_BASE64` — `app/google-services.json`-এর Base64 মান
+ডিফল্টভাবে প্রতিবার একই স্থায়ী SHA-1 কীস্টোর ও `app/google-services.json` ব্যবহার করে APK বিল্ড হয়, যাতে Firebase Google Sign-In সব সময় কাজ করে। আপনি চাইলে আলাদাভাবে নিচের Secret-গুলো সেট করতে পারেন (**Settings → Secrets and variables → Actions**):
+- `DEBUG_KEYSTORE_BASE64` — কাস্টম কীস্টোরের Base64 মান
+- `GOOGLE_SERVICES_JSON` অথবা `GOOGLE_SERVICES_JSON_BASE64` — `app/google-services.json`-এর মান
 
 ## লোকাল বিল্ড
 ```bash

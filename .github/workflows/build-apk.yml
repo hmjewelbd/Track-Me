@@ -1,4 +1,4 @@
-name: Build Android Debug APK
+name: Build NittoDin APK
 
 on:
   push:
@@ -18,12 +18,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: android-debug-apk-${{ github.ref }}
+  group: android-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-debug-apk:
-    name: Build & Upload Debug APK
+  build-apk:
+    name: Build & Upload NittoDin APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -54,7 +54,7 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Ensure debug.keystore is available for debugConfig signing
+      - name: Ensure fixed signing keystore is available (consistent SHA-1)
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
@@ -65,17 +65,10 @@ jobs:
             echo "Decoding debug.keystore from repository debug.keystore.base64..."
             tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
           elif [ ! -f "debug.keystore" ]; then
-            echo "Generating temporary debug.keystore for CI debug build..."
-            keytool -genkeypair \
-              -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+            echo "Decoding deterministic project debug.keystore (SHA-1: 16:AA:28:...)..."
+            cat <<'B64' | tr -d '\r\n ' | base64 -d > debug.keystore
+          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
+          B64
           fi
           ls -lh debug.keystore
 
@@ -191,10 +184,10 @@ jobs:
           if ks_sha1_hex in registered:
               print(f"✅ SHA-1 matches app/google-services.json for {pkg}.")
           else:
-              print(f"::warning::SHA-1 MISMATCH! Keystore SHA-1 ({ks_sha1_colon}) is NOT in google-services.json ({registered}). Google Sign-In will fail after picking an email until this SHA-1 is added or the matching debug.keystore is used.")
+              print(f"::warning::SHA-1 MISMATCH! Keystore SHA-1 ({ks_sha1_colon}) is NOT in google-services.json ({registered}). Delete DEBUG_KEYSTORE_BASE64 secret if set to a custom keystore, or add {ks_sha1_colon} to Firebase Console.")
           PY
 
-      - name: Build Debug APK
+      - name: Build NittoDin APK
         run: |
           if [ -f "./gradlew" ] && [ -f "gradle/wrapper/gradle-wrapper.jar" ]; then
             echo "Using repository Gradle wrapper (./gradlew)..."
@@ -211,10 +204,10 @@ jobs:
         run: |
           APK_PATH=$(find app/build/outputs/apk/debug -maxdepth 1 -name "*.apk" | head -n 1)
           if [ -z "$APK_PATH" ]; then
-            echo "::error::No Debug APK found under app/build/outputs/apk/debug/"
+            echo "::error::No APK found under app/build/outputs/apk/debug/"
             exit 1
           fi
-          RELEASE_APK="app/build/outputs/apk/debug/NittoDin-v1.0-debug.apk"
+          RELEASE_APK="app/build/outputs/apk/debug/NittoDin-v1.0.apk"
           if [ "$APK_PATH" != "$RELEASE_APK" ]; then
             cp "$APK_PATH" "$RELEASE_APK"
           fi
@@ -224,25 +217,25 @@ jobs:
           echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
           echo "apk_size=$APK_SIZE" >> "$GITHUB_OUTPUT"
           {
-            echo "## ✅ NittoDin (নিত্যদিন) Debug APK Build Successful"
+            echo "## ✅ NittoDin (নিত্যদিন) APK Build Successful"
             echo ""
             echo "- **File:** \`$APK_NAME\`"
             echo "- **Size:** \`$APK_SIZE\`"
-            echo "- **Artifact Name:** \`NittoDin-Debug-APK\`"
-            echo "- **Release Tag:** \`latest-debug\`"
+            echo "- **Artifact Name:** \`NittoDin-APK\`"
+            echo "- **Release Tag:** \`latest\`"
             echo ""
             echo "Download the APK directly from **Releases** or from the **Artifacts** section below."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload Debug APK as GitHub Actions Artifact
+      - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NittoDin-Debug-APK
+          name: NittoDin-APK
           path: ${{ steps.apk_info.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 30
 
-      - name: Attach Debug APK to Published Release
+      - name: Attach APK to Published Release
         id: attach_release
         if: github.event_name == 'release'
         continue-on-error: true
@@ -253,20 +246,20 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish Debug APK to GitHub Releases
+      - name: Publish APK to GitHub Releases
         id: publish_release
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest-debug
-          name: "NittoDin (নিত্যদিন) Debug APK"
+          tag_name: latest
+          name: "NittoDin (নিত্যদিন) v1.0"
           make_latest: "true"
           prerelease: false
           body: |
             ## NittoDin (নিত্যদিন) — প্রতিদিনের জীবনের স্মার্ট সঙ্গী।
 
-            নিচের Assets থেকে **`NittoDin-v1.0-debug.apk`** ডাউনলোড করে আপনার Android ফোনে ইনস্টল করুন।
+            নিচের Assets থেকে **`NittoDin-v1.0.apk`** ডাউনলোড করে আপনার Android ফোনে ইনস্টল করুন।
 
             - **ফাইল সাইজ:** `${{ steps.apk_info.outputs.apk_size }}`
             - **কমিট:** `${{ github.sha }}`
@@ -277,4 +270,4 @@ jobs:
       - name: Warn if Release upload skipped due to permissions
         if: steps.attach_release.outcome == 'failure' || steps.publish_release.outcome == 'failure'
         run: |
-          echo "::warning::Release upload failed (likely read-only GITHUB_TOKEN). Enable Settings -> Actions -> General -> Workflow permissions -> Read and write permissions. Your APK is still ready in Actions Artifacts (NittoDin-Debug-APK)."
+          echo "::warning::Release upload failed (likely read-only GITHUB_TOKEN). Enable Settings -> Actions -> General -> Workflow permissions -> Read and write permissions. Your APK is still ready in Actions Artifacts (NittoDin-APK)."
