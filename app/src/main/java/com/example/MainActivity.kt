@@ -11,7 +11,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CheckBox
@@ -314,10 +321,30 @@ private fun AuthenticatedAppShell(
                             containerColor = MaterialTheme.colorScheme.background
                         ),
                         title = {
-                            Text(
-                                text = if (activeTab == AppTab.DASHBOARD) "দৈনন্দিন" else activeTab.labelBn,
-                                style = MaterialTheme.typography.headlineMedium
-                            )
+                            if (activeTab == AppTab.DASHBOARD) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Image(
+                                        painter = painterResource(R.drawable.ic_nittodin_logo),
+                                        contentDescription = "নিত্যদিন লোগো",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(RoundedCornerShape(9.dp))
+                                    )
+                                    Text(
+                                        text = "নিত্যদিন",
+                                        style = MaterialTheme.typography.headlineMedium
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = activeTab.labelBn,
+                                    style = MaterialTheme.typography.headlineMedium
+                                )
+                            }
                         },
                         actions = {
                             Icon(

@@ -214,7 +214,7 @@ jobs:
             echo "::error::No Debug APK found under app/build/outputs/apk/debug/"
             exit 1
           fi
-          RELEASE_APK="app/build/outputs/apk/debug/Doinondin-v1.0-debug.apk"
+          RELEASE_APK="app/build/outputs/apk/debug/NittoDin-v1.0-debug.apk"
           if [ "$APK_PATH" != "$RELEASE_APK" ]; then
             cp "$APK_PATH" "$RELEASE_APK"
           fi
@@ -224,11 +224,11 @@ jobs:
           echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
           echo "apk_size=$APK_SIZE" >> "$GITHUB_OUTPUT"
           {
-            echo "## ✅ দৈনন্দিন (Doinondin) Debug APK Build Successful"
+            echo "## ✅ NittoDin (নিত্যদিন) Debug APK Build Successful"
             echo ""
             echo "- **File:** \`$APK_NAME\`"
             echo "- **Size:** \`$APK_SIZE\`"
-            echo "- **Artifact Name:** \`Doinondin-Debug-APK\`"
+            echo "- **Artifact Name:** \`NittoDin-Debug-APK\`"
             echo "- **Release Tag:** \`latest-debug\`"
             echo ""
             echo "Download the APK directly from **Releases** or from the **Artifacts** section below."
@@ -237,7 +237,7 @@ jobs:
       - name: Upload Debug APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Doinondin-Debug-APK
+          name: NittoDin-Debug-APK
           path: ${{ steps.apk_info.outputs.apk_path }}
           if-no-files-found: error
           retention-days: 30
@@ -260,13 +260,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-debug
-          name: "দৈনন্দিন (Doinondin) Debug APK"
+          name: "NittoDin (নিত্যদিন) Debug APK"
           make_latest: "true"
           prerelease: false
           body: |
-            ## দৈনন্দিন (Doinondin) — সর্বশেষ Debug APK
+            ## NittoDin (নিত্যদিন) — প্রতিদিনের জীবনের স্মার্ট সঙ্গী।
 
-            নিচের Assets থেকে **`Doinondin-v1.0-debug.apk`** ডাউনলোড করে আপনার Android ফোনে ইনস্টল করুন।
+            নিচের Assets থেকে **`NittoDin-v1.0-debug.apk`** ডাউনলোড করে আপনার Android ফোনে ইনস্টল করুন।
 
             - **ফাইল সাইজ:** `${{ steps.apk_info.outputs.apk_size }}`
             - **কমিট:** `${{ github.sha }}`
@@ -277,4 +277,4 @@ jobs:
       - name: Warn if Release upload skipped due to permissions
         if: steps.attach_release.outcome == 'failure' || steps.publish_release.outcome == 'failure'
         run: |
-          echo "::warning::Release upload failed (likely read-only GITHUB_TOKEN). Enable Settings -> Actions -> General -> Workflow permissions -> Read and write permissions. Your APK is still ready in Actions Artifacts (Doinondin-Debug-APK)."
+          echo "::warning::Release upload failed (likely read-only GITHUB_TOKEN). Enable Settings -> Actions -> General -> Workflow permissions -> Read and write permissions. Your APK is still ready in Actions Artifacts (NittoDin-Debug-APK)."

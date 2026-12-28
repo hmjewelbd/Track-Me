@@ -129,7 +129,7 @@ fun AuthScreen(
                 ) {
                     AsyncImage(
                         model = R.drawable.img_welcome_hero,
-                        contentDescription = "দৈনন্দিন অ্যাপ ব্যানার",
+                        contentDescription = "নিত্যদিন অ্যাপ ব্যানার",
                         placeholder = previewPainter,
                         error = previewPainter,
                         contentScale = ContentScale.Crop,
@@ -143,7 +143,7 @@ fun AuthScreen(
                                     colors = listOf(
                                         Color.Transparent,
                                         MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                                        MaterialTheme.colorScheme.background.copy(alpha = 0.92f)
+                                        MaterialTheme.colorScheme.background.copy(alpha = 0.94f)
                                     )
                                 )
                             )
@@ -151,39 +151,61 @@ fun AuthScreen(
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(horizontal = 24.dp, vertical = 18.dp)
+                            .padding(horizontal = 24.dp, vertical = 16.dp)
                     ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = RoundedCornerShape(50.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                shadowElevation = 4.dp,
+                                modifier = Modifier.size(56.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CloudDone,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(16.dp)
+                                AsyncImage(
+                                    model = R.drawable.ic_nittodin_logo,
+                                    contentDescription = "নিত্যদিন লোগো",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
                                 )
+                            }
+                            Column {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    shape = RoundedCornerShape(50.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CloudDone,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "NittoDin",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontFamily = PlusJakartaFamily,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        )
+                                    }
+                                }
                                 Text(
-                                    text = "নিরাপদ ক্লাউড ব্যাকআপ ও সিংক",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    text = "নিত্যদিন",
+                                    style = MaterialTheme.typography.displayMedium,
+                                    color = MaterialTheme.colorScheme.onBackground
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "দৈনন্দিন",
-                            style = MaterialTheme.typography.displayMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = "কাজ, হিসাব, নামাজ ও সন্তানের তদারকি — সব এক ছাদের নিচে",
+                            text = "প্রতিদিনের জীবনের স্মার্ট সঙ্গী।",
                             style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

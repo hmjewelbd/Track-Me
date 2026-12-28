@@ -2,24 +2,33 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Emerald Sanctuary & Soft Warm Gold Palette
-val EmeraldPrimary = Color(0xFF0E7454)
-val EmeraldPrimaryDark = Color(0xFF08523B)
-val EmeraldContainerLight = Color(0xFFDBF4E9)
-val OnEmeraldContainerLight = Color(0xFF043425)
+// NittoDin Brand Palette: Emerald Green (Primary) + Mint Green (Secondary)
+val EmeraldPrimary = Color(0xFF057A55)
+val EmeraldPrimaryDark = Color(0xFF045D41)
+val EmeraldContainerLight = Color(0xFFD1FAE5)
+val OnEmeraldContainerLight = Color(0xFF022C22)
 
-val EmeraldPrimaryNight = Color(0xFF5CD9AB)
-val OnEmeraldNight = Color(0xFF003826)
-val EmeraldContainerNight = Color(0xFF0F523C)
-val OnEmeraldContainerNight = Color(0xFFBDF8E0)
+val EmeraldPrimaryNight = Color(0xFF34D399)
+val OnEmeraldNight = Color(0xFF022C22)
+val EmeraldContainerNight = Color(0xFF065F46)
+val OnEmeraldContainerNight = Color(0xFFD1FAE5)
 
-val GoldSecondary = Color(0xFFC48B22)
-val GoldContainerLight = Color(0xFFFDF2DA)
+val MintSecondary = Color(0xFF10B981)
+val MintContainerLight = Color(0xFFCCFBF1)
+val OnMintContainerLight = Color(0xFF064E3B)
+
+val MintSecondaryNight = Color(0xFF6EE7B7)
+val OnMintNight = Color(0xFF022C22)
+val MintContainerNight = Color(0xFF0B4A3B)
+val OnMintContainerNight = Color(0xFFA7F3D0)
+
+val GoldSecondary = Color(0xFFB47B1B)
+val GoldContainerLight = Color(0xFFFEF3C7)
 val OnGoldContainerLight = Color(0xFF422C02)
 
-val GoldSecondaryNight = Color(0xFFF0C66B)
+val GoldSecondaryNight = Color(0xFFFCD34D)
 val OnGoldNight = Color(0xFF402C00)
-val GoldContainerNight = Color(0xFF59400D)
+val GoldContainerNight = Color(0xFF45300A)
 val OnGoldContainerNight = Color(0xFFFFEBBE)
 
 val IndigoTertiary = Color(0xFF3F6592)
