@@ -84,17 +84,69 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            echo "Writing app/google-services.json from GOOGLE_SERVICES_JSON secret..."
-            printf '%s\n' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-          elif [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-            echo "Writing app/google-services.json from GOOGLE_SERVICES_JSON_BASE64 secret..."
-            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\r\n ' | base64 -d > app/google-services.json
-          elif [ -f "app/google-services.json" ]; then
-            echo "Using app/google-services.json from repository."
-          else
-            echo "::warning::app/google-services.json not found. Google Sign-In/Firestore require this file."
-          fi
+          python3 - <<'PY'
+          import base64
+          import json
+          import os
+          import re
+          import sys
+
+          def try_parse_google_services(raw_text: str):
+              cleaned = raw_text.lstrip("\ufeff").strip()
+              if not cleaned:
+                  return None
+              # 1) Plain JSON directly (works even if pasted into *_BASE64 secret)
+              if cleaned.startswith("{"):
+                  return json.loads(cleaned)
+              # 2) Base64 (strip optional data URI prefix, quotes, and whitespace)
+              b64 = re.sub(r"^data:[^;]+;base64,", "", cleaned, flags=re.IGNORECASE)
+              b64 = b64.strip().strip('"').strip("'")
+              b64 = re.sub(r"\s+", "", b64)
+              # Fix missing padding
+              missing = (-len(b64)) % 4
+              if missing:
+                  b64 += "=" * missing
+              last_err = None
+              for decoder in (base64.b64decode, base64.urlsafe_b64decode):
+                  try:
+                      decoded = decoder(b64).decode("utf-8-sig").strip()
+                      if decoded.startswith("{"):
+                          return json.loads(decoded)
+                  except Exception as exc:
+                      last_err = exc
+              raise ValueError(f"Secret is neither valid JSON nor valid Base64 JSON ({last_err})")
+
+          target = "app/google-services.json"
+          candidates = [
+              ("GOOGLE_SERVICES_JSON", os.environ.get("GOOGLE_SERVICES_JSON", "")),
+              ("GOOGLE_SERVICES_JSON_BASE64", os.environ.get("GOOGLE_SERVICES_JSON_BASE64", "")),
+          ]
+
+          written = False
+          for name, value in candidates:
+              if not value.strip():
+                  continue
+              try:
+                  data = try_parse_google_services(value)
+                  if not isinstance(data, dict) or "project_info" not in data or "client" not in data:
+                      raise ValueError("JSON is missing required 'project_info' or 'client' keys.")
+                  os.makedirs(os.path.dirname(target), exist_ok=True)
+                  with open(target, "w", encoding="utf-8") as f:
+                      json.dump(data, f, indent=2)
+                  pid = data.get("project_info", {}).get("project_id", "unknown")
+                  n_clients = len(data.get("client", []))
+                  print(f"✅ Valid {target} written from {name} secret (project_id={pid}, clients={n_clients}).")
+                  written = True
+                  break
+              except Exception as exc:
+                  print(f"::warning::Could not parse {name}: {exc}")
+
+          if not written:
+              if os.path.isfile(target):
+                  print(f"Using existing {target} from repository.")
+              else:
+                  print("::warning::No valid app/google-services.json found. App will build safely, but Google Sign-In/Firestore will remain disabled until a valid GOOGLE_SERVICES_JSON secret is set.")
+          PY
 
       - name: Build Debug APK
         run: |
