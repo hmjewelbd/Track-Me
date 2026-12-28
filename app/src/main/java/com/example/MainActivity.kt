@@ -65,7 +65,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -112,7 +111,7 @@ private enum class AppTab(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        runCatching { enableEdgeToEdge() }
         setContent {
             AppRoot()
         }
@@ -191,15 +190,27 @@ private fun AuthenticatedAppShell(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { safeCreateCredentialManager(context) }
 
+    val firestoreDb = remember(context, userId) {
+        runCatching {
+            val databaseId = context.getString(R.string.firestore_database_id)
+            FirebaseFirestore.getInstance(databaseId)
+        }.getOrNull()
+    }
+    if (firestoreDb == null) {
+        AuthScreen(
+            firebaseConfigMissing = true,
+            onAuthSuccess = {}
+        )
+        return
+    }
+
     val vm: MainViewModel = viewModel(
         key = userId,
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY]) { "APPLICATION_KEY missing" }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
                 MainViewModel(
-                    repository = DoinondinRepository(db),
+                    repository = DoinondinRepository(firestoreDb),
                     preferences = AppPreferences(app),
                     currentUserId = userId,
                     currentUserEmail = userEmail,
