@@ -154,8 +154,8 @@ private fun AppRoot() {
         if (!firebaseReady || user == null) {
             AuthScreen(
                 firebaseConfigMissing = !firebaseReady,
-                onAuthSuccess = {
-                    currentUser = runCatching { safeFirebaseAuth(context)?.currentUser }.getOrNull()
+                onAuthSuccess = { signedInUser ->
+                    currentUser = signedInUser ?: runCatching { safeFirebaseAuth(context)?.currentUser }.getOrNull()
                 }
             )
         } else {
@@ -194,12 +194,14 @@ private fun AuthenticatedAppShell(
         runCatching {
             val databaseId = context.getString(R.string.firestore_database_id)
             FirebaseFirestore.getInstance(databaseId)
+        }.onFailure { e ->
+            android.util.Log.e("MainActivity", "Failed to initialize Firestore", e)
         }.getOrNull()
     }
     if (firestoreDb == null) {
         AuthScreen(
             firebaseConfigMissing = true,
-            onAuthSuccess = {}
+            onAuthSuccess = { _ -> }
         )
         return
     }

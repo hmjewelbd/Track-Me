@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -36,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,34 +57,41 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.auth.attemptAutoSignIn
+import com.example.auth.getAppSigningSha1
 import com.example.auth.onGoogleSignInClicked
 import com.example.auth.safeCreateCredentialManager
 import com.example.ui.theme.PlusJakartaFamily
+import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.Job
 
 @Composable
 fun AuthScreen(
     firebaseConfigMissing: Boolean = false,
-    onAuthSuccess: () -> Unit
+    onAuthSuccess: (FirebaseUser?) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { safeCreateCredentialManager(context) }
+    val appSha1 = remember(context) { getAppSigningSha1(context) }
 
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showSha1Hint by remember { mutableStateOf(false) }
+    var sha1Copied by remember { mutableStateOf(false) }
+    var autoSignInJob by remember { mutableStateOf<Job?>(null) }
     var visible by remember { mutableStateOf(false) }
 
     LaunchedEffect(firebaseConfigMissing) {
         visible = true
         if (!firebaseConfigMissing) {
-            attemptAutoSignIn(
+            autoSignInJob = attemptAutoSignIn(
                 context = context,
                 credentialManager = credentialManager,
                 scope = scope,
@@ -231,36 +241,71 @@ fun AuthScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp)
+                            .testTag("auth_error_banner")
                     ) {
-                        Text(
-                            text = msg,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        Column(
                             modifier = Modifier.padding(12.dp),
-                            textAlign = TextAlign.Center
-                        )
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = msg,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                textAlign = TextAlign.Center
+                            )
+                            if (showSha1Hint && !appSha1.isNullOrBlank()) {
+                                Text(
+                                    text = "APK SHA-1:\n$appSha1",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    textAlign = TextAlign.Center
+                                )
+                                TextButton(
+                                    onClick = {
+                                        val clipboard = context.getSystemService(ClipboardManager::class.java)
+                                        clipboard?.setPrimaryClip(ClipData.newPlainText("APK SHA-1", appSha1))
+                                        sha1Copied = true
+                                    },
+                                    modifier = Modifier.testTag("copy_sha1_button")
+                                ) {
+                                    Text(
+                                        text = if (sha1Copied) "SHA-1 কপি হয়েছে" else "SHA-1 কপি করুন",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                            }
+                        }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                 }
 
                 Button(
                     onClick = {
+                        autoSignInJob?.cancel()
+                        autoSignInJob = null
                         errorMessage = null
+                        showSha1Hint = false
+                        sha1Copied = false
                         isLoading = true
                         onGoogleSignInClicked(
                             context = context,
                             credentialManager = credentialManager,
                             scope = scope,
-                            onAuthSuccess = {
+                            onAuthSuccess = { user ->
                                 isLoading = false
-                                onAuthSuccess()
+                                onAuthSuccess(user)
                             },
-                            onAuthError = { msg ->
+                            onAuthError = { msg, needsSha1 ->
                                 isLoading = false
                                 errorMessage = msg
+                                showSha1Hint = needsSha1
                             },
-                            onAuthCancelled = {
+                            onAuthCancelled = { msg, needsSha1 ->
                                 isLoading = false
+                                errorMessage = msg
+                                showSha1Hint = needsSha1
                             }
                         )
                     },
